@@ -1,7 +1,7 @@
 
 # Installation Guide Bionic-Kit
 
-In this guide we provide you with instruction on how to write and deploy code on the Bionics-Kit. We provide guides for Ubuntu Linux and Windows 10.
+This guide covers building and uploading Bionic Kit firmware on Ubuntu Linux, Windows 10, and macOS.
 
 # Ubuntu
 
@@ -150,6 +150,80 @@ If the `Tools -> ESP32 Sketch Data Upload` fails due to the following error `SPI
 * Locate the file `esptool.exe` at `[ARDUINO_SKETCHBOOK_DIR]\hardware\espressif\esp32\tools\esptool\esptool.exe`
 * Copy it to the parent folder `[ARDUINO_SKETCHBOOK_DIR]\hardware\espressif\esp32\tools\`
 * Restart the Arduino IDE
+
+# macOS
+
+These steps cover the original Bionic Kit (Version 1) sketch,
+[`bionic_kit.ino`](../../bionic_kit/bionic_kit.ino). The Version 2 controller uses
+different servo pins. If you have that controller, see the
+[Version 2 getting started guide](../../bionic_kit/DIY_Projects/getting_started_bionics_Kit_V2.md).
+
+**Verification status:** Arduino CLI was installed on an Apple silicon Mac. The
+ESP32 core download timed out during setup, so the build and upload steps below
+still need verification.
+
+### Install the build tools
+
+1. Install [Arduino CLI for macOS](https://arduino.github.io/arduino-cli/latest/installation/).
+   If you use Homebrew, run `brew install arduino-cli`.
+2. Install the ESP32 Arduino core. Start with 2.0.17 because the sketch uses the
+   original ESP32 servo library, which uses the older LEDC API.
+   See [Espressif's migration guide](https://docs.espressif.com/projects/arduino-esp32/en/latest/migration_guides/2.x_to_3.0.html#ledc).
+
+   ```sh
+   esp32_index=https://espressif.github.io/arduino-esp32/package_esp32_index.json
+   arduino-cli core update-index --additional-urls "$esp32_index"
+   arduino-cli core install esp32:esp32@2.0.17 --additional-urls "$esp32_index"
+   ```
+
+3. Install the web server and TCP libraries. The
+   [ESP Async WebServer 3.6.0 release](https://github.com/ESP32Async/ESPAsyncWebServer/tree/v3.6.0)
+   pairs with Async TCP 3.3.2.
+
+   ```sh
+   arduino-cli lib install "ESP Async WebServer@3.6.0" "Async TCP@3.3.2"
+   ```
+
+### Compile without the kit
+
+In Terminal, go to the root of your clone. The sketch includes
+`ESP32_Servo.h`, which comes from
+[jkb-git's ESP32Servo library](https://github.com/jkb-git/ESP32Servo).
+The following commands keep that library and the build output in a temporary
+folder.
+
+```sh
+bionics_work="$(mktemp -d)"
+mkdir -p "$bionics_work/libraries"
+git clone https://github.com/jkb-git/ESP32Servo.git "$bionics_work/libraries/ESP32Servo"
+git -C "$bionics_work/libraries/ESP32Servo" checkout a337bc68fe6cc2188eae477c81de9b2b51e143ab
+arduino-cli compile --fqbn esp32:esp32:esp32 \
+  --libraries "$bionics_work/libraries" \
+  --output-dir "$bionics_work/build" bionic_kit
+```
+
+### Upload and open the control page
+
+1. Connect the Version 1 controller with a Micro-USB data cable. Run
+   `arduino-cli board list` and look for the serial port that appears when you
+   plug in the kit. macOS typically lists it as `/dev/cu.*`. If no new port
+   appears, try another data cable or USB port.
+2. In the same Terminal session, run the upload command. Replace the example
+   port with the one listed for your board.
+
+   ```sh
+   arduino-cli upload --fqbn esp32:esp32:esp32 --port /dev/cu.usbserial-0001 \
+     --input-dir "$bionics_work/build" bionic_kit
+   ```
+
+3. The control page is stored in the ESP32's SPIFFS filesystem. If you need to
+   install or update it, open `bionic_kit/bionic_kit.ino` in Arduino IDE 1.8
+   with the [ESP32 filesystem uploader](https://github.com/me-no-dev/arduino-esp32fs-plugin#installation).
+   Select **ESP32 Dev Module**, the same port, and the same partition scheme as
+   the firmware build. Close the serial monitor, then select
+   **Tools > ESP32 Sketch Data Upload** to upload `bionic_kit/data`.
+4. Reset the board and follow the [connection test](#connection-test) to join
+   the kit's Wi-Fi network and open its control page.
 
 # Compiling the Source Code
 
